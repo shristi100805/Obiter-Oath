@@ -1,0 +1,19 @@
+[project]
+name = "oath"
+version = "0.0.1"
+description = "Evaluation toolkit for retrieval-augmented generation (RAG) systems"
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["oath*"]
+
+[tool.ruff]
+line-length = 100

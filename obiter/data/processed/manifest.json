@@ -1,0 +1,16 @@
+{
+  "data_version": "v1-bns",
+  "built_on": "2026-12-18",
+  "chunk_count": 474,
+  "max_chunk_chars": 2500,
+  "acts": {
+    "BNS": {
+      "title": "The Bharatiya Nyaya Sanhita, 2023 (No. 45 of 2023)",
+      "url": "https://egazette.gov.in/WriteReadData/2023/250883.pdf",
+      "sha256": "67c92f7869420685e6cdc29b1bdde19fff91312b10241b3ed3e1163c5399600b",
+      "sections": 358,
+      "chunks": 474,
+      "sections_without_title": []
+    }
+  }
+}
