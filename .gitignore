@@ -8,8 +8,8 @@ build/
 .DS_Store
 
 # corpus files: rebuild with obiter.ingest (see README)
-data/raw/
-data/processed/
+**/data/raw/
+**/data/processed/
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
