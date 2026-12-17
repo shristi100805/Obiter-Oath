@@ -22,14 +22,30 @@ pip install -e "obiter[dev]" -e "oath[dev]"
 
 ```
 cd obiter
-python -m obiter.ingest.fetch      # downloads source PDFs into data/raw/
+python -m obiter.ingest.fetch      # downloads sources into data/raw/
 python -m obiter.ingest.build      # writes data/processed/chunks.jsonl + manifest.json
 python -m obiter.index.bm25 "punishment for cheating"
 pytest
 ```
 
+## Corpus v1
+
+| Code | Act | Units | Chunks | Read from |
+|------|-----|-------|--------|-----------|
+| BNS | Bharatiya Nyaya Sanhita, 2023 | 358 sections | 474 | Gazette PDF (titles from margin notes) |
+| IPC | Indian Penal Code, 1860 (as amended; repealed 2024) | 547 sections | 549 | India Code-format PDF |
+| COI | Constitution of India, Part III | 27 articles | 49 | Legislative Department PDF |
+| ICA | Indian Contract Act, 1872 | 192 sections | 192 | India Code section records |
+| ITA | Information Technology Act, 2000 (as amended) | 110 sections | 113 | India Code section records |
+| CPA | Consumer Protection Act, 2019 | 107 sections | 182 | India Code section records |
+
+Chunk IDs are stable and are what citations point to: `BNS-s318(1)`, `IPC-s498A`, `COI-a21A`.
+Each act is checked against an independent list of its sections (the Arrangement of
+Sections, or continuous numbering) and the build fails if one is missing. Repealed sections
+are left out and listed in the manifest. Sources and hashes: [SOURCES.md](obiter/data/SOURCES.md).
+
 ## Progress
 
-- [x] Week 1: BNS 2023 ingested: 358 sections, 474 chunks with stable IDs (`BNS-s318(1)`), titles and chapters from the Gazette's margin notes; BM25 baseline
-- [ ] Week 1: other 5 acts, Supreme Court judgments, 100-question gold set
+- [x] Week 1: six acts ingested, 1,559 chunks with stable IDs, titles and chapters; BM25 baseline
+- [ ] Week 1: Supreme Court judgments, 100-question gold set
 - [ ] Week 2: embeddings, hybrid search, reranker; Oath metrics

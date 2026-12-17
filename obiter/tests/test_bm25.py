@@ -5,7 +5,7 @@ from obiter.ingest.chunk import Chunk
 
 
 def chunk(id_, title, text):
-    return Chunk(id=id_, act="T", section=1, title=title, text=text, page_start=1, page_end=1)
+    return Chunk(id=id_, act="T", section="1", title=title, text=text)
 
 
 def test_tokenize_keeps_numbers_and_drops_stopwords():

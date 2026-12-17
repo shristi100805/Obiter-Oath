@@ -1,4 +1,4 @@
-"""Run the ingestion flow: raw PDF -> chunks.jsonl + manifest.json.
+"""Run the ingestion flow: raw sources -> chunks.jsonl + manifest.json.
 
 Usage: python -m obiter.ingest.build
 """
@@ -17,10 +17,40 @@ from obiter.config import (
     MAX_CHUNK_CHARS,
     PROCESSED_DIR,
     RAW_DIR,
+    ActSource,
 )
-from obiter.ingest.chunk import Chunk, parse_sections, to_chunks
+from obiter.ingest import indiacode, inline_pdf
+from obiter.ingest.chunk import Chunk, _Section, parse_sections, to_chunks
 from obiter.ingest.extract import extract_lines
 from obiter.ingest.fetch import sha256_of
+
+
+def load_act(src: ActSource) -> tuple[list[_Section], list[str], dict]:
+    """Sections for one act, the numbers skipped as repealed, and checks for the manifest.
+
+    Every loader validates its sections against an independent list and raises when
+    one is missing, so a parsing mistake stops the build instead of silently losing law.
+    """
+    path = RAW_DIR / src.filename
+    if not path.exists():
+        raise FileNotFoundError(f"{path} missing: run python -m obiter.ingest.fetch {src.code}")
+    if src.kind == "gazette_pdf":
+        sections = parse_sections(extract_lines(path), src.expected_sections)
+        found = [s.number for s in sections]
+        if found != list(range(1, src.expected_sections + 1)):
+            missing = sorted(set(range(1, src.expected_sections + 1)) - set(found))
+            raise ValueError(f"{src.code}: expected sections 1..{src.expected_sections}, missing {missing}")
+        return sections, [], {"checked_against": f"sections 1..{src.expected_sections}"}
+    if src.kind == "inline_pdf":
+        sections, repealed, toc = inline_pdf.load_sections(path, src)
+        return sections, repealed, {"checked_against": f"arrangement of sections ({len(toc)} entries)"}
+    if src.kind == "indiacode_api":
+        sections, repealed = indiacode.load_sections(path)
+        gaps = indiacode.check_numbering([str(s.number) for s in sections], repealed)
+        if gaps:
+            raise ValueError(f"{src.code}: section numbers missing from India Code records: {gaps}")
+        return sections, repealed, {"checked_against": "continuous numbering of India Code records"}
+    raise ValueError(f"unknown source kind {src.kind}")
 
 
 def build() -> list[Chunk]:
@@ -28,23 +58,23 @@ def build() -> list[Chunk]:
     all_chunks: list[Chunk] = []
     acts_meta = {}
     for code, src in ACTS.items():
-        pdf = RAW_DIR / src.filename
-        if not pdf.exists():
-            raise FileNotFoundError(f"{pdf} missing: run python -m obiter.ingest.fetch {code}")
-        sections = parse_sections(extract_lines(pdf), src.expected_sections)
-        found = [s.number for s in sections]
-        if found != list(range(1, src.expected_sections + 1)):
-            missing = sorted(set(range(1, src.expected_sections + 1)) - set(found))
-            raise ValueError(f"{code}: expected sections 1..{src.expected_sections}, missing {missing}")
-        chunks = to_chunks(sections, code, MAX_CHUNK_CHARS)
+        sections, repealed, checks = load_act(src)
+        chunks = to_chunks(sections, code, MAX_CHUNK_CHARS, unit=src.unit)
+        untitled = [str(s.number) for s in sections if not s.title]
+        if untitled:
+            raise ValueError(f"{code}: sections without a title: {untitled[:10]}")
         all_chunks.extend(chunks)
         acts_meta[code] = {
             "title": src.title,
+            "source_kind": src.kind,
             "url": src.url,
-            "sha256": sha256_of(pdf),
+            "raw_file": src.filename,
+            "sha256": sha256_of(RAW_DIR / src.filename),
+            "unit": src.unit,
             "sections": len(sections),
+            "repealed_or_omitted": repealed,
             "chunks": len(chunks),
-            "sections_without_title": [s.number for s in sections if not s.title],
+            **checks,
         }
 
     ids = Counter(c.id for c in all_chunks)

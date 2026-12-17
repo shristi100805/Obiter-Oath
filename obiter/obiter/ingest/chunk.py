@@ -21,54 +21,65 @@ TITLE_MATCH_TOLERANCE = 8.0  # marginal note starts on the same line as its sect
 
 _SECTION_START = re.compile(r"^(\d+)\.\s")
 _CHAPTER = re.compile(r"^CHAPTER\s+([IVXLC]+)\b")
-_SUBSECTION_START = re.compile(r"^(?:\d+\.\s+)?\((\d+)\)\s")
+# "(2) ...", "[(4) ...", "318. (1) ...", "13. Laws inconsistent ... rights.—(1) ..."
+_SUBSECTION_START = re.compile(
+    r"^\[?(?:\d+[A-Z]*\.\s+(?:[^\n]{0,300}?\.\s?[—–-]+\s?)?)?\[?\((\d+)\)"
+)
 _RULE = re.compile(r"^[—–_\-]{3,}$")  # horizontal rule before the Gazette sign-off
 _PRINTER_IMPRINT = re.compile(r"^UPLOADED\b|MGIPMRND")
-_SENTENCE_END = (".", ";", ":", "—", "–", "-", "?")
+_SENTENCE_END = (".", ";", ":", "—", "–", "?")  # not "-": a trailing hyphen is a broken word
 _SMALL_WORDS = {"of", "the", "and", "to", "in", "for", "against", "or", "on", "by", "with"}
 
 
 class Chunk(BaseModel):
     id: str
     act: str
-    section: int
+    unit: str = "section"  # "section", or "article" for the Constitution
+    section: str  # "318", "171B", "21A"
     subsection: str | None = None
     title: str | None = None
     chapter: str | None = None
     chapter_title: str | None = None
     text: str
-    page_start: int
-    page_end: int
+    notes: str | None = None  # official footnotes, e.g. "struck down by the Supreme Court"
+    page_start: int | None = None  # None for sources without pages (India Code records)
+    page_end: int | None = None
 
 
 @dataclass
 class _Section:
-    number: int
-    page: int
+    number: int | str
+    page: int | None
     top: float
     chapter: str | None
     chapter_title: str | None
     paragraphs: list[str] = field(default_factory=list)
-    page_end: int = 0
+    page_end: int | None = None
     title: str | None = None
+    notes: str | None = None
 
     def add_line(self, line: Line) -> None:
-        self.page_end = line.page
-        if not self.paragraphs or self._starts_paragraph(line):
-            self.paragraphs.append(line.text)
+        """Gazette layout: paragraph starts are indented past PARA_INDENT_MIN."""
+        self.add_text(line.text, indented=line.x0 >= PARA_INDENT_MIN, page=line.page)
+
+    def add_text(self, text: str, indented: bool, page: int | None = None) -> None:
+        if page is not None:
+            self.page_end = page
+        if not self.paragraphs or starts_paragraph(text, self.paragraphs[-1], indented):
+            self.paragraphs.append(text)
         else:
             prev = self.paragraphs[-1]
             sep = "" if prev.endswith(("-", "—", "–")) else " "
-            self.paragraphs[-1] = prev + sep + line.text
+            self.paragraphs[-1] = prev + sep + text
 
-    def _starts_paragraph(self, line: Line) -> bool:
-        """Indented lines usually open a paragraph, but some pages also indent the
-        continuation of a clause: '(a) ... anything duly done or' / 'suffered thereunder'.
-        A lowercase line after an unfinished sentence is treated as a continuation."""
-        if line.x0 < PARA_INDENT_MIN:
-            return False
-        prev = self.paragraphs[-1]
-        return not (line.text[:1].islower() and not prev.rstrip().endswith(_SENTENCE_END))
+
+def starts_paragraph(text: str, prev: str, indented: bool) -> bool:
+    """Indented lines usually open a paragraph, but some pages also indent the
+    continuation of a clause: '(a) ... anything duly done or' / 'suffered thereunder'.
+    A lowercase line after an unfinished sentence is treated as a continuation."""
+    if not indented:
+        return False
+    return not (text[:1].islower() and not prev.rstrip().endswith(_SENTENCE_END))
 
 
 def is_centered(line: Line, left: float = 118.0, right: float = 478.0) -> bool:
@@ -159,27 +170,32 @@ def _attach_titles(sections: list[_Section], title_lines: list[Line]) -> None:
         sec.title = joined.rstrip(".").strip() or None
 
 
-def to_chunks(sections: list[_Section], act: str, max_chars: int) -> list[Chunk]:
+def to_chunks(
+    sections: list[_Section], act: str, max_chars: int, unit: str = "section"
+) -> list[Chunk]:
+    letter = "a" if unit == "article" else "s"
     chunks: list[Chunk] = []
     for sec in sections:
         base = {
             "act": act,
-            "section": sec.number,
+            "unit": unit,
+            "section": str(sec.number),
             "title": sec.title,
             "chapter": sec.chapter,
             "chapter_title": sec.chapter_title,
+            "notes": sec.notes,
             "page_start": sec.page,
             "page_end": sec.page_end,
         }
         full = "\n".join(sec.paragraphs)
         groups = _split_subsections(sec.paragraphs) if len(full) > max_chars else []
         if len(groups) < 2:
-            chunks.append(Chunk(id=f"{act}-s{sec.number}", text=full, **base))
+            chunks.append(Chunk(id=f"{act}-{letter}{sec.number}", text=full, **base))
             continue
         for sub, paras in groups:
             chunks.append(
                 Chunk(
-                    id=f"{act}-s{sec.number}({sub})",
+                    id=f"{act}-{letter}{sec.number}({sub})",
                     subsection=sub,
                     text="\n".join(paras),
                     **base,
