@@ -66,4 +66,5 @@ if __name__ == "__main__":
     query = " ".join(sys.argv[1:]) or "punishment for cheating"
     for hit in index.search(query, k=5):
         c = by_id[hit.chunk_id]
-        print(f"{hit.rank}. {hit.chunk_id:<14} {hit.score:6.2f}  {c.title}")
+        where = f" (p. {c.page_start})" if c.act == "SC" else ""
+        print(f"{hit.rank}. {hit.chunk_id:<34} {hit.score:6.2f}  {c.title}{where}")

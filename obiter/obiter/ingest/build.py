@@ -13,13 +13,16 @@ from obiter.config import (
     ACTS,
     CHUNKS_PATH,
     DATA_VERSION,
+    JUDGMENT_MAX_CHARS,
+    JUDGMENTS,
     MANIFEST_PATH,
     MAX_CHUNK_CHARS,
     PROCESSED_DIR,
     RAW_DIR,
+    SC_DATASET,
     ActSource,
 )
-from obiter.ingest import indiacode, inline_pdf
+from obiter.ingest import indiacode, inline_pdf, judgments
 from obiter.ingest.chunk import Chunk, _Section, parse_sections, to_chunks
 from obiter.ingest.extract import extract_lines
 from obiter.ingest.fetch import sha256_of
@@ -77,6 +80,33 @@ def build() -> list[Chunk]:
             **checks,
         }
 
+    judgments_meta = {}
+    for src in JUDGMENTS:
+        path = RAW_DIR / src.filename
+        if not path.exists():
+            raise FileNotFoundError(f"{path} missing: run python -m obiter.ingest.fetch SC")
+        parsed = judgments.parse(path, src.first_page, cache_dir=PROCESSED_DIR / "cache")
+        judgments.name_unnamed(parsed, dict(src.unnamed_authors), src.doc_id)
+        meta = {"name": src.name, "citation": src.citation, "decided": src.decided}
+        chunks = judgments.to_chunks(parsed, src.doc_id, meta, JUDGMENT_MAX_CHARS)
+        all_chunks.extend(chunks)
+        judgments_meta[src.doc_id] = {
+            "name": src.name,
+            "citation": src.citation,
+            "neutral_citation": src.neutral,
+            "decided": src.decided,
+            "url": src.url,
+            "raw_file": src.filename,
+            "sha256": sha256_of(path),
+            "judgment_pages": [parsed.start_page, parsed.end_page],
+            "opinions": [{"by": o.author, "from_page": o.first_page} for o in parsed.opinions],
+            "paragraphs": len(parsed.paragraphs),
+            "court_paragraph_numbers_found": sum(1 for p in parsed.paragraphs if p.para_no),
+            "kept_share_of_pdf_text": round(parsed.kept_chars / max(parsed.page_chars, 1), 3),
+            "chunks": len(chunks),
+            "about": src.about,
+        }
+
     ids = Counter(c.id for c in all_chunks)
     dupes = [i for i, n in ids.items() if n > 1]
     if dupes:
@@ -91,6 +121,8 @@ def build() -> list[Chunk]:
         "chunk_count": len(all_chunks),
         "max_chunk_chars": MAX_CHUNK_CHARS,
         "acts": acts_meta,
+        "judgments_source": SC_DATASET + " (CC-BY-4.0)",
+        "judgments": judgments_meta,
     }
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     return all_chunks

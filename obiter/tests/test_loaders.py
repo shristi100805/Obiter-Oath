@@ -119,3 +119,83 @@ def test_parse_sections_fails_when_a_section_is_missing():
     body = [line(10, 90, "1. Only.—Text."), line(20, 72, "continuation of the margin line")]
     with pytest.raises(ValueError, match="not found"):
         parse_sections(body, ["1", "2"], None)
+
+
+# --- Supreme Court judgments ------------------------------------------------------------
+
+from obiter.ingest import judgments as J
+
+
+def jline(text, page=1, indent=0.0, gap=0.0):
+    return J.JLine(page=page, x0=50 + indent, x1=300, top=0, text=text, indent=indent, gap_right=gap)
+
+
+def test_judgment_start_after_marker_on_two_lines():
+    lines = [
+        jline("Held: s. 66A is violative of Article 19(1)(a). Two judgments were delivered."),
+        jline("The Judgment of the Court", indent=12),
+        jline("was delivered by", gap=200),
+        jline("R. F. NARIMAN, J. 1. This batch of writ petitions", indent=12),
+    ]
+    assert J.find_start(lines) == 3
+
+
+def test_judgment_start_with_text_on_the_same_line():
+    lines = [jline("1953. November 16. The Judgment of the Court was delivered by MUKHERJEA J.-The facts")]
+    assert J.find_start(lines) == 0
+    assert lines[0].text == "MUKHERJEA J.-The facts"
+
+
+def test_headnote_wording_is_not_a_start():
+    with pytest.raises(ValueError):
+        J.find_start([jline("Two judgments (4:2) were delivered. Majority took the view")])
+
+
+def test_opinion_authors():
+    assert J._opinion_author("R. F. NARIMAN, J. 1. This batch") == "R. F. Nariman, J."
+    assert J._opinion_author("SANJAY KISHAN KAUL, .J ..", name_only=True) == "Sanjay Kishan Kaul, J."
+    assert J._opinion_author("J.S. KHEHAR, CJI", name_only=True) == "J.S. Khehar, CJI"
+    assert J._opinion_author("Kania, C.J., held that the right") is None  # not in capitals
+    assert J._opinion_author("[R. F. NARIMAN, J.]", name_only=True) is None  # running header
+    assert J._is_running_author("[DR. D. Y. CHANDRACHUD, J.]")
+    assert J._is_running_author("IR. F. NARIMAN, J.]")  # OCR read "[" as "I"
+    assert not J._is_running_author("the appellant, J. Singh, argued")
+
+
+def test_reporter_lines_trimmed_at_the_end():
+    body = [jline("the decree of the High Court is set aside."), jline("Appeal allowed."),
+            jline("Agent for the respondent No. 1: R.R. Biswas."), jline("·- J")]
+    assert [ln.text for ln in J._trim_end(body)] == ["the decree of the High Court is set aside."]
+    court = [jline("All pending Applications, if any, are accordingly disposed of.")]
+    assert J._trim_end(court) == court  # the court's own last sentence stays
+
+
+def test_lowercase_line_continues_paragraph():
+    prev = jline("respondent in this appeal, is the owner of a large tract")
+    assert not J._starts_paragraph(jline("land situated in the vicinity", indent=14), prev)
+    assert J._starts_paragraph(jline("To appreciate the merits", indent=12), jline("of it.", gap=200))
+    assert J._starts_paragraph(jline("52. The U.S. Supreme Court", indent=35), jline("struck down", gap=0))
+
+
+def test_hyphens_joined_only_when_the_judgment_uses_the_joined_word():
+    paras = [J.Paragraph(1, 1, "communica\x00tion and self\x00defence", 0),
+             J.Paragraph(1, 1, "communication, self-defence", 0)]
+    J._resolve_hyphens(paras)
+    assert paras[0].text == "communication and self-defence"
+
+
+def test_judgment_chunks_anchored_to_pages():
+    paras = [J.Paragraph(981, 981, "R. F. NARIMAN, J. 1. This batch " + "a" * 900, 0, "1"),
+             J.Paragraph(981, 982, "2. Second " + "b" * 900, 0, "2"),
+             J.Paragraph(981, 981, "3. Third " + "c" * 900, 0, "3"),
+             J.Paragraph(982, 982, "4. Fourth paragraph " + "d" * 250, 0, "4"),
+             J.Paragraph(982, 982, "DISSENT, J. I differ.", 1, None)]
+    parsed = J.ParsedJudgment(paras, [J.Opinion("R. F. Nariman, J.", 981), J.Opinion("Dissent, J.", 982)],
+                              981, 982, 0, 0)
+    meta = {"name": "A v. B", "citation": "[2015] 5 S.C.R. 963", "decided": "2015-03-24"}
+    chunks = J.to_chunks(parsed, "SC-2015-a", meta, max_chars=2000)
+    assert [c.id for c in chunks] == ["SC-2015-a-pg981-1", "SC-2015-a-pg981-2",
+                                      "SC-2015-a-pg982-1", "SC-2015-a-pg982-2"]
+    assert chunks[0].paras == ["1"] and chunks[1].paras == ["2", "3"]  # balanced: 1 | 2+3
+    assert chunks[1].page_end == 982  # paragraph 2 runs onto the next page
+    assert [c.opinion_by for c in chunks[2:]] == ["R. F. Nariman, J.", "Dissent, J."]

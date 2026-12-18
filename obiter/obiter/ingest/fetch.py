@@ -3,8 +3,11 @@
 PDF sources are saved as-is. India Code sources are saved as one JSON file holding every
 section record of the act (official text as HTML, title, number, footnotes).
 
-Usage: python -m obiter.ingest.fetch            # all sources
-       python -m obiter.ingest.fetch ICA ITA    # some
+Supreme Court judgments are downloaded from the open dataset into data/raw/sc/.
+
+Usage: python -m obiter.ingest.fetch            # all acts and judgments
+       python -m obiter.ingest.fetch ICA ITA    # some acts
+       python -m obiter.ingest.fetch SC         # judgments only
 """
 
 from __future__ import annotations
@@ -17,7 +20,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from obiter.config import ACTS, INDIACODE_API, RAW_DIR, ActSource
+from obiter.config import ACTS, INDIACODE_API, JUDGMENTS, RAW_DIR, ActSource, JudgmentSource
 
 USER_AGENT = "Mozilla/5.0 (obiter-ingest; research project)"
 
@@ -91,9 +94,28 @@ def fetch(source: ActSource, force: bool = False) -> Path:
     return target
 
 
+def fetch_judgment(src: JudgmentSource, force: bool = False) -> Path:
+    target = RAW_DIR / src.filename
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists() and not force:
+        return target
+    data = _get(src.url)
+    if not data.startswith(b"%PDF"):
+        raise RuntimeError(f"{src.url} did not return a PDF (got {data[:40]!r})")
+    target.write_bytes(data)
+    print(f"{src.doc_id}: saved {len(data):,} bytes")
+    time.sleep(0.5)
+    return target
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     force = "--force" in args
-    codes = [a for a in args if a != "--force"] or list(ACTS)
+    codes = [a for a in args if a != "--force"] or [*ACTS, "SC"]
     for code in codes:
-        fetch(ACTS[code], force=force)
+        if code == "SC":
+            for src in JUDGMENTS:
+                fetch_judgment(src, force=force)
+            print(f"SC: {len(JUDGMENTS)} judgments present")
+        else:
+            fetch(ACTS[code], force=force)

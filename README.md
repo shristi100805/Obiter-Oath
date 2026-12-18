@@ -22,7 +22,7 @@ pip install -e "obiter[dev]" -e "oath[dev]"
 
 ```
 cd obiter
-python -m obiter.ingest.fetch      # downloads sources into data/raw/
+python -m obiter.ingest.fetch      # downloads acts and judgments into data/raw/ (~200 MB)
 python -m obiter.ingest.build      # writes data/processed/chunks.jsonl + manifest.json
 python -m obiter.index.bm25 "punishment for cheating"
 pytest
@@ -39,6 +39,14 @@ pytest
 | ITA | Information Technology Act, 2000 (as amended) | 110 sections | 118 | India Code section records |
 | CPA | Consumer Protection Act, 2019 | 107 sections | 187 | India Code section records |
 
+Plus **32 landmark Supreme Court judgments** on these acts (Puttaswamy, Maneka Gandhi,
+Shreya Singhal, Navtej Johar, Bachan Singh, Satyabrata Ghose and others), from the official
+Supreme Court Reports via the CC-BY-4.0
+[Indian Supreme Court Judgments](https://registry.opendata.aws/indian-supreme-court-judgments/)
+dataset. Only the court's text is kept (no editors' headnotes), each chunk records the
+opinion's author, and IDs are anchored to S.C.R. pages: `SC-2015-shreya-singhal-pg1023-1`.
+Older volumes are OCR'd scans, so judgment text has OCR errors.
+
 Chunk IDs are stable and are what citations point to: `IPC-s498A`, `COI-a21A`, `BNS-s2(28)`
 (a sub-section of a long section), `ICA-s73-p2` (part 2 of a long section with no
 sub-sections). Chunks are at most 2,500 characters; long sections are split only at
@@ -50,5 +58,6 @@ are left out and listed in the manifest. Sources and hashes: [SOURCES.md](obiter
 ## Progress
 
 - [x] Week 1: six acts ingested, 1,599 chunks with stable IDs, titles and chapters; BM25 baseline
-- [ ] Week 1: Supreme Court judgments, 100-question gold set
+- [x] Week 1: 32 Supreme Court judgments, 5,356 page-anchored chunks with opinion authors (6,955 chunks in all)
+- [ ] Week 1: 100-question gold set (then freeze the corpus)
 - [ ] Week 2: embeddings, hybrid search, reranker; Oath metrics

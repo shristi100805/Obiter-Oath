@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from itertools import pairwise
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from obiter.ingest.extract import Line, Region
 
@@ -33,9 +34,9 @@ _SMALL_WORDS = {"of", "the", "and", "to", "in", "for", "against", "or", "on", "b
 
 class Chunk(BaseModel):
     id: str
-    act: str
-    unit: str = "section"  # "section", or "article" for the Constitution
-    section: str  # "318", "171B", "21A"
+    act: str  # statute code, or "SC" for Supreme Court judgments
+    unit: str = "section"  # "section", "article" (Constitution) or "judgment"
+    section: str | None  # "318", "171B", "21A"; None for judgments
     subsection: str | None = None
     part: int | None = None  # set when a long (sub-)section is split: "ICA-s73-p2"
     title: str | None = None
@@ -44,7 +45,13 @@ class Chunk(BaseModel):
     text: str
     notes: str | None = None  # official footnotes, e.g. "struck down by the Supreme Court"
     page_start: int | None = None  # None for sources without pages (India Code records)
-    page_end: int | None = None
+    page_end: int | None = None  # for judgments: S.C.R. page numbers
+    # Judgments only
+    doc: str | None = None  # "SC-2015-shreya-singhal"
+    citation: str | None = None  # "[2015] 5 S.C.R. 963"
+    decided: str | None = None  # ISO date
+    opinion_by: str | None = None  # author of the opinion this text belongs to
+    paras: list[str] = Field(default_factory=list)  # the court's paragraph numbers, as printed
 
 
 @dataclass
@@ -233,7 +240,7 @@ def pack_paragraphs(paragraphs: list[str], max_chars: int) -> list[list[str]]:
         prev = min(options, key=lambda i: abs(cum[i] - goal))
         cuts.append(prev)
     bounds = [0, *sorted(set(cuts)), len(paragraphs)]
-    parts = [paragraphs[a:b] for a, b in zip(bounds, bounds[1:]) if b > a]
+    parts = [paragraphs[a:b] for a, b in pairwise(bounds) if b > a]
     # A part can still overflow when paragraph sizes are very uneven: split it again.
     out: list[list[str]] = []
     for part in parts:

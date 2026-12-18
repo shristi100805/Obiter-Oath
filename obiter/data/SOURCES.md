@@ -38,3 +38,29 @@ Only links, IDs and hashes are stored in this repo; the texts themselves are dow
   such as s. 13; Constitution arts. 31, 31D and 32A.
 - **IT Act s. 66A** is kept, with its official note that the Supreme Court struck it down in
   *Shreya Singhal v. Union of India* (2015), because users ask about it.
+
+## Supreme Court judgments
+
+32 landmark judgments on the six acts, listed with their S.C.R. citations and the reason
+each is included in `JUDGMENTS` in `obiter/config.py`. The PDFs are the official Supreme
+Court Reports volumes, taken from the
+[Indian Supreme Court Judgments](https://registry.opendata.aws/indian-supreme-court-judgments/)
+open dataset (Dattam Labs, AWS Open Data; licence **CC-BY-4.0**, so attribution is required
+wherever this corpus is used). Files are fetched from
+`https://indian-supreme-court-judgments.s3.amazonaws.com/data/pdf/year=<YYYY>/english/<path>_EN.pdf`;
+each file's SHA-256 is recorded in `data/processed/manifest.json` at build time.
+
+- Only the court's text is used. The S.C.R. headnote at the start of each report is the
+  editors' summary, not the judgment, so it is left out, as are the counsel lists, page
+  headers, margin line letters (A–H), footnotes and the reporter's closing lines.
+- Older volumes are scanned and OCR'd, so the text contains OCR errors
+  (e.g. "Section 66Aofthe"). Quotes from judgments must be checked tolerantly.
+- Chunk IDs are anchored to S.C.R. pages (`SC-2015-shreya-singhal-pg1023-1`), the
+  standard Indian pin cite. The court's own paragraph numbers are kept as metadata where
+  printed; they are not IDs, because older judgments have none and multi-judge judgments
+  restart them for each opinion.
+- Consumer-law judgments were decided under the Consumer Protection Act, 1986; the 2019
+  Act in the corpus keeps the same concepts (consumer, service, unfair trade practice).
+- Selvi v. State of Karnataka: the report's first page prints "May 5, 2007" and the
+  dataset copies it, but the judgment was delivered on 5 May 2010. It is reported in the
+  2010 volume, and J.M. Panchal J., on the bench, joined the Supreme Court in 2008.
