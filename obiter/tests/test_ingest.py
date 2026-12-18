@@ -1,7 +1,7 @@
 """Unit tests for extraction and chunking. They use hand-built lines, so they run
 without the PDF (e.g. in CI). The PDF-based check is in test_bns_corpus.py."""
 
-from obiter.ingest.chunk import _title_case, is_centered, parse_sections, to_chunks
+from obiter.ingest.chunk import _title_case, is_centered, pack_paragraphs, parse_sections, to_chunks
 from obiter.ingest.extract import Line, Region, classify, clean_text
 
 
@@ -72,9 +72,26 @@ def test_long_sections_split_at_subsections():
         body(1, 140, 142, "(3) Third part"),
         body(1, 160, 142, "2. Short section."),
     ]
-    chunks = to_chunks(parse_sections(lines, 2), act="T", max_chars=80)
+    chunks = to_chunks(parse_sections(lines, 2), act="T", max_chars=110)
     assert [c.id for c in chunks] == ["T-s1(1)", "T-s1(2)", "T-s1(3)", "T-s2"]
     assert "(a) clause" in chunks[1].text
+
+
+def test_pack_paragraphs_balances_parts_and_never_cuts():
+    paras = ["a" * 1000, "b" * 1000, "c" * 700, "d" * 80]  # 2,783 chars with newlines
+    parts = pack_paragraphs(paras, max_chars=2500)
+    assert [len("\n".join(p)) for p in parts] == [1000, 1782]  # balanced, no tiny tail
+    assert [p for part in parts for p in part] == paras
+    assert pack_paragraphs(["x" * 3000], 2500) == [["x" * 3000]]  # too long alone: kept whole
+    assert pack_paragraphs(["short"], 2500) == [["short"]]
+
+
+def test_long_section_without_subsections_gets_parts():
+    lines = [body(1, 84 + 20 * i, 142, f"{'1. ' if i == 0 else ''}Paragraph {i} " + "w " * 40)
+             for i in range(4)]
+    chunks = to_chunks(parse_sections(lines, 1), act="T", max_chars=200)
+    assert [c.id for c in chunks] == ["T-s1-p1", "T-s1-p2"]
+    assert [c.part for c in chunks] == [1, 2]
 
 
 def test_helpers():

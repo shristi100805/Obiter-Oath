@@ -37,6 +37,7 @@ class Chunk(BaseModel):
     unit: str = "section"  # "section", or "article" for the Constitution
     section: str  # "318", "171B", "21A"
     subsection: str | None = None
+    part: int | None = None  # set when a long (sub-)section is split: "ICA-s73-p2"
     title: str | None = None
     chapter: str | None = None
     chapter_title: str | None = None
@@ -190,18 +191,54 @@ def to_chunks(
         full = "\n".join(sec.paragraphs)
         groups = _split_subsections(sec.paragraphs) if len(full) > max_chars else []
         if len(groups) < 2:
-            chunks.append(Chunk(id=f"{act}-{letter}{sec.number}", text=full, **base))
-            continue
+            groups = [(None, sec.paragraphs)]
         for sub, paras in groups:
-            chunks.append(
-                Chunk(
-                    id=f"{act}-{letter}{sec.number}({sub})",
-                    subsection=sub,
-                    text="\n".join(paras),
-                    **base,
+            stem = f"{act}-{letter}{sec.number}" + (f"({sub})" if sub else "")
+            parts = pack_paragraphs(paras, max_chars)
+            for k, part in enumerate(parts, start=1):
+                chunks.append(
+                    Chunk(
+                        id=stem if len(parts) == 1 else f"{stem}-p{k}",
+                        subsection=sub,
+                        part=None if len(parts) == 1 else k,
+                        text="\n".join(part),
+                        **base,
+                    )
                 )
-            )
     return chunks
+
+
+def pack_paragraphs(paragraphs: list[str], max_chars: int) -> list[list[str]]:
+    """Pack whole paragraphs into parts of at most max_chars, of roughly equal size (so a
+    2,780-character section becomes two ~1,400 parts, not 2,498 + 282). A paragraph
+    longer than max_chars becomes a part of its own. Paragraphs are never cut, so a
+    quote from one paragraph always sits inside a single chunk."""
+    def joined_len(ps: list[str]) -> int:
+        return sum(len(p) for p in ps) + max(len(ps) - 1, 0)
+
+    total = joined_len(paragraphs)
+    if total <= max_chars or len(paragraphs) == 1:
+        return [paragraphs]
+    n = -(-total // max_chars)  # ceil: fewest parts that could fit
+    cum = [0]
+    for p in paragraphs:
+        cum.append(cum[-1] + len(p) + (1 if cum[-1] else 0))
+    # Cut at the paragraph boundary closest to each multiple of total / n.
+    cuts, prev = [], 0
+    for k in range(1, n):
+        goal = k * total / n
+        options = range(prev + 1, len(paragraphs))
+        if not options:
+            break
+        prev = min(options, key=lambda i: abs(cum[i] - goal))
+        cuts.append(prev)
+    bounds = [0, *sorted(set(cuts)), len(paragraphs)]
+    parts = [paragraphs[a:b] for a, b in zip(bounds, bounds[1:]) if b > a]
+    # A part can still overflow when paragraph sizes are very uneven: split it again.
+    out: list[list[str]] = []
+    for part in parts:
+        out.extend(pack_paragraphs(part, max_chars) if joined_len(part) > max_chars else [part])
+    return out
 
 
 def _split_subsections(paragraphs: list[str]) -> list[tuple[str, list[str]]]:

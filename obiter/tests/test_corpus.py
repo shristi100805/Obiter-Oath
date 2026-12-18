@@ -10,7 +10,7 @@ from obiter.config import CHUNKS_PATH
 
 pytestmark = pytest.mark.skipif(not CHUNKS_PATH.exists(), reason="corpus not built")
 
-ID_PATTERN = re.compile(r"(BNS|IPC|ICA|ITA|CPA)-s\d+[A-Z]*(\(\d+\))?|COI-a\d+[A-Z]*(\(\d+\))?")
+ID_PATTERN = re.compile(r"((BNS|IPC|ICA|ITA|CPA)-s|COI-a)\d+[A-Z]*(\(\d+\))?(-p\d+)?")
 
 
 @pytest.fixture(scope="module")
@@ -60,7 +60,7 @@ def test_every_chunk_has_title_and_text(chunks):
 
 def test_known_sections(by_id):
     assert by_id["BNS-s103"].title == "Punishment for murder"
-    assert by_id["BNS-s318(1)"].title == "Cheating"
+    assert by_id["BNS-s318(1)-p1"].title == "Cheating"
     assert by_id["IPC-s302"].title == "Punishment for murder"
     assert by_id["IPC-s420"].title == "Cheating and dishonestly inducing delivery of property"
     assert by_id["IPC-s498A"].chapter == "XXA"
