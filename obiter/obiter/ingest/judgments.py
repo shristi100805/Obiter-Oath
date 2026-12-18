@@ -24,6 +24,7 @@ import pickle
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 from statistics import median
 
@@ -83,6 +84,9 @@ _NAME_FIXES = {
     "R. Nariman": "R. F. Nariman",
     "R.F. Nariman": "R. F. Nariman",
 }
+# The bench's joint order after separate opinions (Puttaswamy): not any one judge's text.
+_COURT_ORDER = re.compile(r"^\W*ORDER\s+OF\s+THE\s+COURT\b")
+COURT_ORDER_AUTHOR = "Order of the Court"
 _PARA_NUMBER = re.compile(r"^\W{0,2}(\d{1,3})\.\s+\S")
 # Last line of many reports: the editor's initials and the result, e.g.
 # "Kalpana K. Tripathy Petitions disposed of."
@@ -214,7 +218,7 @@ def read_lines(pdf_path: Path, first_page: int) -> tuple[list[JLine], int, int]:
     return out, page_chars, dropped
 
 
-_TITLE_HEAD = re.compile(r"\bv[.:]\s")
+_TITLE_HEAD = re.compile(r"v[.:]\s")  # "JACOB MATHEWv. STATE 339": OCR may drop the space
 
 
 def _clean_page_tops(lines: list[JLine]) -> list[JLine]:
@@ -235,6 +239,12 @@ def _clean_page_tops(lines: list[JLine]) -> list[JLine]:
                 continue
             if _TITLE_HEAD.search(text) and upper > 0.7 and len(text) < 90:
                 continue
+            # the page number left over from a header: "315 The referring Bench ..."
+            text = re.sub(rf"^\W*{ln.page}\b\W*(?=\S)|\s+{ln.page}\W*$", "", text).strip()
+            if not text:
+                continue
+            if text != ln.text:
+                ln = _with_text(ln, text)
             if _HEADER_FRAGMENT.search(text):
                 text = re.sub(r"\s{2,}", " ", _HEADER_FRAGMENT.sub(" ", text)).strip()
                 if len([c for c in text if c.isalpha()]) < 3:
@@ -338,6 +348,19 @@ def _starts_paragraph(line: JLine, prev: JLine | None) -> bool:
     return ended and prev.gap_right > 40 and line.indent > 4
 
 
+def _split_at_pages(lines: list[JLine]) -> list[list[JLine]]:
+    """Break a paragraph that runs over a page turn at the first sentence end on the new
+    page, so text is anchored to the page it is printed on (a chunk ID names a page) and
+    no sentence is cut in two."""
+    pieces = [[lines[0]]]
+    for prev, line in pairwise(lines):
+        if line.page != pieces[-1][0].page and prev.text.rstrip().endswith((".", "?", "!", ":", ";")):
+            pieces.append([line])
+        else:
+            pieces[-1].append(line)
+    return pieces
+
+
 def _join(lines: list[str]) -> str:
     text = lines[0]
     for nxt in lines[1:]:
@@ -407,17 +430,18 @@ def parse(pdf_path: Path, first_page: int, cache_dir: Path | None = None) -> Par
     def flush() -> None:
         if not buf:
             return
-        text = _join([ln.text for ln in buf])
-        m = _PARA_NUMBER.match(text)
-        paragraphs.append(
-            Paragraph(
-                page=buf[0].page,
-                page_end=buf[-1].page,
-                text=text,
-                opinion=max(len(opinions) - 1, 0),
-                para_no=m.group(1) if m else None,
+        for k, piece in enumerate(_split_at_pages(buf)):
+            text = _join([ln.text for ln in piece])
+            m = _PARA_NUMBER.match(text) if k == 0 else None
+            paragraphs.append(
+                Paragraph(
+                    page=piece[0].page,
+                    page_end=piece[-1].page,
+                    text=text,
+                    opinion=max(len(opinions) - 1, 0),
+                    para_no=m.group(1) if m else None,
+                )
             )
-        )
         buf.clear()
 
     prev: JLine | None = None
@@ -427,6 +451,8 @@ def parse(pdf_path: Path, first_page: int, cache_dir: Path | None = None) -> Par
     for line in body:
         author = _opinion_author(line.text, name_only=True)
         at_start = prev is None or _starts_paragraph(line, prev) or prev.gap_right > 40
+        if at_start and _COURT_ORDER.match(line.text):
+            author = COURT_ORDER_AUTHOR
         if not author and at_start:
             author = _opinion_author(line.text)
         if author or (at_start and _UNNAMED_OPINION.match(line.text)):
@@ -498,6 +524,26 @@ def name_unnamed(parsed: ParsedJudgment, authors: dict[int, str], doc: str) -> N
         hits[0].author = author
 
 
+def _attach_short(parts: list[list[str]], min_chars: int = 120) -> list[list[str]]:
+    """A part that is only a heading ("B. The Reference") joins the text after it (or,
+    at the end, the text before it), even if that takes the chunk a little over the limit."""
+    out: list[list[str]] = []
+    carry: list[str] = []
+    for part in parts:
+        part = carry + part
+        carry = []
+        if len("\n".join(part)) < min_chars:
+            carry = part
+        else:
+            out.append(part)
+    if carry:
+        if out:
+            out[-1].extend(carry)
+        else:
+            out.append(carry)
+    return out
+
+
 def _split_long(text: str, max_chars: int) -> list[str]:
     """A paragraph longer than max_chars, packed back into sentence runs."""
     if len(text) <= max_chars:
@@ -528,7 +574,7 @@ def to_chunks(parsed: ParsedJudgment, doc: str, meta: dict, max_chars: int) -> l
             (piece, p) for p in paras for piece in _split_long(p.text, max_chars)
         ]
         texts = [u[0] for u in units]
-        packed = pack_paragraphs(texts, max_chars)
+        packed = _attach_short(pack_paragraphs(texts, max_chars))
         i = 0
         for part in packed:
             members = [units[j][1] for j in range(i, i + len(part))]

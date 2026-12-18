@@ -22,6 +22,7 @@ class GoldItem(BaseModel):
     reference_answer: str
     category: str
     split: Split
+    notes: str | None = None  # for the author and reviewers; never shown to the system
 
     @property
     def answerable(self) -> bool:

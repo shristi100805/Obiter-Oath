@@ -9,6 +9,7 @@ dependencies = [
     "rank_bm25>=0.2.2",
     "pydantic>=2",
     "beautifulsoup4>=4.12",
+    "oath",  # sibling package: pip install -e "obiter[dev]" -e "oath[dev]"
 ]
 
 [project.optional-dependencies]
