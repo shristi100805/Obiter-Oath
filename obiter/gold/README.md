@@ -1,8 +1,13 @@
 # Gold set
 
-`gold.jsonl` holds the 100 hand-written questions that every Obiter number is measured
-against. It is the most valuable file in the project: if the questions are easy or the
-answers are wrong, every metric is meaningless. Write it yourself, from the sources.
+`gold.jsonl` holds the 100 questions that every Obiter number is measured against. It
+is the most valuable file in the project: if the questions are easy or the answers are
+wrong, every metric is meaningless.
+
+**Status: draft.** All 100 items were drafted by Claude from the corpus text, and every
+cited chunk and answer was checked against that text. They have not yet been reviewed by
+a person: each item's `notes` says so. Until a human has checked them (see Review below),
+treat scores against this file as provisional. When you check an item, replace its note.
 
 `examples.jsonl` has six worked examples, one per category, checked against the corpus.
 They show the format; they are not part of the gold set. Copy any you keep into

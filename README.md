@@ -60,5 +60,6 @@ are left out and listed in the manifest. Sources and hashes: [SOURCES.md](obiter
 - [x] Week 1: six acts ingested, 1,599 chunks with stable IDs, titles and chapters; BM25 baseline
 - [x] Week 1: 32 Supreme Court judgments, 5,640 page-anchored chunks with opinion authors (7,239 chunks in all)
 - [x] Week 1: gold-set format, checker and six worked examples ([obiter/gold](obiter/gold/))
-- [ ] Week 1: write the 100 gold questions, second-person review, then freeze the corpus
+- [x] Week 1: 100 gold questions drafted and checked against the corpus (20 dev / 80 test; BM25 gets 10/87 at rank 1)
+- [ ] Week 1: human review of the gold set, then freeze the corpus
 - [ ] Week 2: embeddings, hybrid search, reranker; Oath metrics
