@@ -36,7 +36,9 @@ def build_systems(chunks, rerank: bool, dense_model: str, reranker_model: str):
     if rerank:
         from obiter.index.rerank import Reranker, cross_encoder_scorer
 
-        systems["hybrid+rerank"] = Reranker(hybrid, chunks, cross_encoder_scorer(reranker_model))
+        scorer = cross_encoder_scorer(reranker_model)
+        systems["dense+rerank"] = Reranker(dense, chunks, scorer)
+        systems["hybrid+rerank"] = Reranker(hybrid, chunks, scorer)
     return systems
 
 

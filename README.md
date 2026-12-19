@@ -68,6 +68,8 @@ are left out and listed in the manifest. Sources and hashes: [SOURCES.md](obiter
   right act or judgment at rank 1 for 16/17 but the gold passage for only 4/17; on case holdings it
   returns argument and background pages, not the page with the holding. bge-base-en-v1.5 did not help
   (dense MRR 0.25 vs MiniLM 0.30, within noise), so MiniLM stays the default.
+- [x] Week 2: bge-reranker-base replaces the MS MARCO reranker (best on dev; 17 questions is too few to
+  call it significant). Case holdings: gold page now in the top 10 for 2/4, but still never at rank 1.
 
 | Dev, 17 answerable | MRR | hit@1 | hit@10 | right source @1 |
 |---|---|---|---|---|
@@ -75,4 +77,7 @@ are left out and listed in the manifest. Sources and hashes: [SOURCES.md](obiter
 | Dense, MiniLM-L6 | 0.30 | 0.24 | 0.59 | 0.76 |
 | Dense, bge-base | 0.25 | 0.18 | 0.47 | 0.53 |
 | Hybrid (RRF), MiniLM | 0.22 | 0.18 | 0.35 | 0.59 |
-| Hybrid + rerank, MiniLM | 0.30 | 0.24 | 0.47 | 0.94 |
+| Hybrid + rerank (MS MARCO MiniLM) | 0.30 | 0.24 | 0.47 | 0.94 |
+| Dense + rerank (MS MARCO MiniLM) | 0.29 | 0.18 | 0.59 | 0.88 |
+| Hybrid + rerank (bge-reranker-base) | 0.34 | 0.29 | 0.59 | 0.76 |
+| **Dense + rerank (bge-reranker-base)** | **0.38** | **0.29** | **0.65** | 0.76 |

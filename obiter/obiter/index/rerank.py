@@ -8,7 +8,9 @@ from obiter.index.bm25 import Hit, index_text
 from obiter.index.hybrid import Searcher
 from obiter.ingest.chunk import Chunk
 
-DEFAULT_RERANKER = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+# Best on dev so far (MRR 0.38 vs 0.29 for cross-encoder/ms-marco-MiniLM-L-6-v2, after dense
+# retrieval); slower on CPU. No open reranker trained on Indian legal text was found.
+DEFAULT_RERANKER = "BAAI/bge-reranker-base"
 
 PairScorer = Callable[[Sequence[tuple[str, str]]], Sequence[float]]
 
