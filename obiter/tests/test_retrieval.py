@@ -64,3 +64,34 @@ def test_reranker_reorders_candidates():
     out = rr.search("q", k=2)
     assert [h.chunk_id for h in out] == ["T-2", "T-1"]
     assert [h.rank for h in out] == [1, 2]
+
+
+def sc_chunk(id_, page, opinion_by):
+    return Chunk(id=id_, act="SC", unit="judgment", section=None, title="X v. Y", text="t",
+                 page_start=page, page_end=page, doc="SC-2000-x", opinion_by=opinion_by)
+
+
+def test_holding_prior_scores_opinion_end_and_order_of_court():
+    from obiter.index.holding import holding_prior
+
+    chunks = [sc_chunk("a", 10, "A, J."), sc_chunk("b", 15, "A, J."), sc_chunk("c", 20, "A, J."),
+              sc_chunk("d", 21, "Order of the Court"), chunk("T-s1", "statute")]
+    prior = holding_prior(chunks)
+    assert prior["a"] == 0 and prior["b"] == 0.5 and prior["c"] == 1 and prior["d"] == 1
+    assert "T-s1" not in prior
+
+
+def test_holding_reorder_moves_judgment_pages_only_within_their_slots():
+    from obiter.index.holding import HoldingReorder
+
+    chunks = [sc_chunk("early", 10, "A, J."), sc_chunk("late", 20, "A, J."), chunk("T-s1", "s")]
+
+    class Scored:
+        def search(self, q, k=10):
+            return [Hit("early", 0.9, 1), Hit("T-s1", 0.8, 2), Hit("late", 0.7, 3)][:k]
+
+    out = HoldingReorder(Scored(), chunks, weight=0.5).search("q", k=3)
+    assert [h.chunk_id for h in out] == ["late", "T-s1", "early"]  # statute keeps rank 2
+    assert [h.rank for h in out] == [1, 2, 3]
+    assert [h.chunk_id for h in HoldingReorder(Scored(), chunks, weight=0.0).search("q", 3)] == [
+        "early", "T-s1", "late"]

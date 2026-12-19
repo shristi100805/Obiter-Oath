@@ -70,6 +70,14 @@ are left out and listed in the manifest. Sources and hashes: [SOURCES.md](obiter
   (dense MRR 0.25 vs MiniLM 0.30, within noise), so MiniLM stays the default.
 - [x] Week 2: bge-reranker-base replaces the MS MARCO reranker (best on dev; 17 questions is too few to
   call it significant). Case holdings: gold page now in the top 10 for 2/4, but still never at rank 1.
+- [x] Week 2: holding-page reordering ([obiter/index/holding.py](obiter/obiter/index/holding.py)). A judgment's
+  holding sits in the Order of the Court or the last pages of an opinion, so judgment pages are re-sorted
+  by reranker score + 0.5 × position in their opinion; statute sections keep their ranks. Weight chosen on
+  dev, then checked once on **test** (70 answerable): MRR 0.395 → 0.446 (+0.051, 95% CI [+0.011, +0.098]);
+  case holdings at rank 1 went from 1/16 to 4/16, multi-hop 2/13 to 4/13; other categories unchanged.
+- [ ] Remaining misses: the gold page is often not in the reranker's top 30 at all, and in multi-judge
+  benches each concurring opinion ends with its own conclusion, some of which state the same holding
+  (worth checking in the gold-set review).
 
 | Dev, 17 answerable | MRR | hit@1 | hit@10 | right source @1 |
 |---|---|---|---|---|
