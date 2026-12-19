@@ -9,16 +9,17 @@ from __future__ import annotations
 
 import argparse
 
-from oath.metrics import evaluate_retrieval, paired_difference, per_question
+from oath.metrics import evaluate_retrieval, paired_difference
 from oath.schema import load_gold
 
-from obiter.eval.gold import GOLD_PATH
+from obiter.eval.gold import GOLD_PATH, _source
 from obiter.index.bm25 import BM25Index
 from obiter.index.hybrid import HybridIndex
 from obiter.ingest.build import load_chunks
 
 KS = (1, 5, 10)
-SHOW = ["hit@1", "hit@5", "hit@10", "mrr", "ndcg@10"]
+# group_hit: the right act or judgment anywhere in the top k, even if not the gold passage.
+SHOW = ["hit@1", "hit@10", "mrr", "ndcg@10", "group_hit@1", "group_hit@10"]
 
 
 def as_retriever(index):
@@ -46,7 +47,8 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--split", choices=["dev", "test", "all"], default="dev")
     p.add_argument("--rerank", action="store_true")
-    p.add_argument("--dense-model", default=DEFAULT_MODEL)
+    p.add_argument("--dense-model", default=DEFAULT_MODEL,
+                   help="e.g. BAAI/bge-base-en-v1.5; query prefixes for known models are automatic")
     p.add_argument("--reranker-model", default=DEFAULT_RERANKER)
     p.add_argument("--categories", action="store_true", help="also print per-category tables")
     args = p.parse_args(argv)
@@ -59,16 +61,12 @@ def main(argv: list[str] | None = None) -> int:
 
     per_q: dict[str, list[float]] = {}
     for name, index in systems.items():
-        retriever = as_retriever(index)
-        report = evaluate_retrieval(retriever, items, KS)
+        report = evaluate_retrieval(as_retriever(index), items, KS, group=_source)
         print(f"== {name}")
         print(report.table(SHOW) if args.categories else
               "  ".join(f"{m} {report.overall[m]}" for m in SHOW))
         print()
-        per_q[name] = [
-            per_question(retriever(i.question, max(KS)), set(i.relevant_chunk_ids), KS)["mrr"]
-            for i in answerable
-        ]
+        per_q[name] = report.scores("mrr")
 
     base = "bm25"
     for name in systems:

@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 import random
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from oath.schema import GoldItem
 
@@ -72,13 +72,23 @@ def summarise(values: Sequence[float], seed: int = 0) -> MetricSummary:
 
 
 def per_question(
-    ranked: Sequence[str], relevant: set[str], ks: Sequence[int]
+    ranked: Sequence[str],
+    relevant: set[str],
+    ks: Sequence[int],
+    group: Callable[[str], str] | None = None,
 ) -> dict[str, float]:
+    """Chunk-level metrics, plus ``group_hit@k`` when ``group`` maps a chunk ID to its
+    document: it tells "found the right document, wrong passage" apart from a full miss."""
     out = {"mrr": reciprocal_rank(ranked, relevant, max(ks))}
     for k in ks:
         out[f"hit@{k}"] = hit_at_k(ranked, relevant, k)
         out[f"recall@{k}"] = recall_at_k(ranked, relevant, k)
         out[f"ndcg@{k}"] = ndcg_at_k(ranked, relevant, k)
+    if group is not None:
+        docs = {group(c) for c in relevant}
+        grouped = [group(c) for c in ranked]
+        for k in ks:
+            out[f"group_hit@{k}"] = hit_at_k(grouped, docs, k)
     return out
 
 
@@ -88,6 +98,11 @@ class RetrievalReport:
     by_category: dict[str, dict[str, MetricSummary]]
     failures: list[tuple[str, str]]  # (item id, question) with no relevant chunk in top-k
     n_unanswerable: int
+    per_item: dict[str, dict[str, float]] = field(default_factory=dict)  # for paired tests
+
+    def scores(self, metric: str) -> list[float]:
+        """One metric per question, in gold-set order: pass two of these to paired_difference."""
+        return [s[metric] for s in self.per_item.values()]
 
     def table(self, metrics: Sequence[str] | None = None) -> str:
         names = list(metrics or self.overall)
@@ -106,6 +121,7 @@ def evaluate_retrieval(
     items: Sequence[GoldItem],
     ks: Sequence[int] = (1, 5, 10),
     seed: int = 0,
+    group: Callable[[str], str] | None = None,
 ) -> RetrievalReport:
     """Run a retriever over a gold set and score it. Unanswerable items are skipped here."""
     depth = max(ks)
@@ -115,7 +131,7 @@ def evaluate_retrieval(
         if not item.answerable:
             continue
         ranked = retriever(item.question, depth)
-        scores = per_question(ranked, set(item.relevant_chunk_ids), ks)
+        scores = per_question(ranked, set(item.relevant_chunk_ids), ks, group)
         rows.append((item, scores))
         if scores[f"hit@{depth}"] == 0:
             failures.append((item.id, item.question))
@@ -127,7 +143,8 @@ def evaluate_retrieval(
     cats = sorted({i.category for i, _ in rows})
     by_cat = {c: aggregate([s for i, s in rows if i.category == c]) for c in cats}
     return RetrievalReport(
-        overall, by_cat, failures, sum(not i.answerable for i in items)
+        overall, by_cat, failures, sum(not i.answerable for i in items),
+        per_item={i.id: s for i, s in rows},
     )
 
 

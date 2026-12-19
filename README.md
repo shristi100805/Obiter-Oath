@@ -63,4 +63,16 @@ are left out and listed in the manifest. Sources and hashes: [SOURCES.md](obiter
 - [x] Week 1: 100 gold questions drafted and checked against the corpus (20 dev / 80 test; BM25 gets 10/87 at rank 1)
 - [ ] Week 1: human review of the gold set, then freeze the corpus
 - [x] Week 2: Oath metrics (hit/recall/MRR/nDCG, bootstrap CIs), dense index, RRF hybrid, cross-encoder reranker; `python -m obiter.eval.run --rerank`
-- [ ] Week 2: better retrievers. Dev set (17 answerable), MRR: BM25 0.09, dense MiniLM 0.30, hybrid 0.22, hybrid+rerank 0.30. Case-holding questions are still ~0 for every system
+- [x] Week 2: judgment-level metric (`group_hit@k`: right act or judgment, any passage) and a bge-base comparison
+- [ ] Week 2: pick the right passage inside a judgment. On dev (17 answerable), MiniLM + rerank finds the
+  right act or judgment at rank 1 for 16/17 but the gold passage for only 4/17; on case holdings it
+  returns argument and background pages, not the page with the holding. bge-base-en-v1.5 did not help
+  (dense MRR 0.25 vs MiniLM 0.30, within noise), so MiniLM stays the default.
+
+| Dev, 17 answerable | MRR | hit@1 | hit@10 | right source @1 |
+|---|---|---|---|---|
+| BM25 | 0.09 | 0.06 | 0.18 | 0.35 |
+| Dense, MiniLM-L6 | 0.30 | 0.24 | 0.59 | 0.76 |
+| Dense, bge-base | 0.25 | 0.18 | 0.47 | 0.53 |
+| Hybrid (RRF), MiniLM | 0.22 | 0.18 | 0.35 | 0.59 |
+| Hybrid + rerank, MiniLM | 0.30 | 0.24 | 0.47 | 0.94 |

@@ -18,6 +18,14 @@ from obiter.ingest.chunk import Chunk
 DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 CACHE_DIR = PROCESSED_DIR / "cache" / "embeddings"
 
+# Models trained with an instruction on the query side only. MiniLM reads 256 tokens
+# (~1,000 characters) per chunk; bge reads 512, which matters for 2,500-character chunks.
+QUERY_PREFIXES = {
+    "BAAI/bge-small-en-v1.5": "Represent this sentence for searching relevant passages: ",
+    "BAAI/bge-base-en-v1.5": "Represent this sentence for searching relevant passages: ",
+    "BAAI/bge-large-en-v1.5": "Represent this sentence for searching relevant passages: ",
+}
+
 Encoder = Callable[[Sequence[str]], np.ndarray]
 
 
@@ -71,7 +79,9 @@ class DenseIndex:
                 np.save(path, self.matrix)
 
     @classmethod
-    def from_model(cls, chunks: list[Chunk], model_name: str = DEFAULT_MODEL, query_prefix: str = "") -> "DenseIndex":
+    def from_model(cls, chunks: list[Chunk], model_name: str = DEFAULT_MODEL, query_prefix: str | None = None) -> "DenseIndex":
+        if query_prefix is None:
+            query_prefix = QUERY_PREFIXES.get(model_name, "")
         docs, queries = sentence_transformer_encoder(model_name, query_prefix)
         return cls(chunks, docs, queries, model_name)
 

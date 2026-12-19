@@ -54,6 +54,16 @@ def test_evaluate_skips_unanswerable_and_lists_failures():
     assert "ALL" in report.table()
 
 
+def test_group_hit_counts_right_document_wrong_passage():
+    items = [item("1", ["docA-p3"])]
+    report = evaluate_retrieval(
+        lambda q, k: ["docA-p1", "docB-p1"][:k], items, ks=(1,), group=lambda c: c.split("-")[0]
+    )
+    assert report.overall["hit@1"].mean == 0
+    assert report.overall["group_hit@1"].mean == 1
+    assert report.scores("hit@1") == [0.0]
+
+
 def test_paired_difference_detects_improvement():
     a = [0, 0, 1, 0, 0, 1, 0, 0] * 5
     b = [1, 0, 1, 1, 0, 1, 1, 0] * 5
