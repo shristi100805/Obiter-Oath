@@ -13,7 +13,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.5"]
+dev = ["pytest>=8", "ruff>=0.5", "numpy>=1.26"]
+# embeddings and reranker: pip install -e "obiter[dense]" (pulls in torch)
+dense = ["sentence-transformers>=3", "numpy>=1.26"]
 
 [build-system]
 requires = ["setuptools>=68"]

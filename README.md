@@ -62,4 +62,5 @@ are left out and listed in the manifest. Sources and hashes: [SOURCES.md](obiter
 - [x] Week 1: gold-set format, checker and six worked examples ([obiter/gold](obiter/gold/))
 - [x] Week 1: 100 gold questions drafted and checked against the corpus (20 dev / 80 test; BM25 gets 10/87 at rank 1)
 - [ ] Week 1: human review of the gold set, then freeze the corpus
-- [ ] Week 2: embeddings, hybrid search, reranker; Oath metrics
+- [x] Week 2: Oath metrics (hit/recall/MRR/nDCG, bootstrap CIs), dense index, RRF hybrid, cross-encoder reranker; `python -m obiter.eval.run --rerank`
+- [ ] Week 2: better retrievers. Dev set (17 answerable), MRR: BM25 0.09, dense MiniLM 0.30, hybrid 0.22, hybrid+rerank 0.30. Case-holding questions are still ~0 for every system
