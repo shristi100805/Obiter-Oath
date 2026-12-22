@@ -23,6 +23,9 @@ def cross_encoder_scorer(model_name: str = DEFAULT_RERANKER) -> PairScorer:
 
 
 class Reranker:
+    # 30 candidates on purpose: on dev, reranking dense's top 50 or 100 lowered MRR (0.375 ->
+    # 0.32 / 0.28) although it holds more gold passages; the reranker then promotes
+    # plausible pages that dense ranked low. Fusing dense and reranker ranks did not fix it.
     def __init__(self, first_stage: Searcher, chunks: list[Chunk], scorer: PairScorer, candidates: int = 30):
         self.first_stage, self.scorer, self.candidates = first_stage, scorer, candidates
         self._text = {c.id: index_text(c) for c in chunks}

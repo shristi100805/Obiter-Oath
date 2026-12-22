@@ -75,6 +75,10 @@ are left out and listed in the manifest. Sources and hashes: [SOURCES.md](obiter
   by reranker score + 0.5 × position in their opinion; statute sections keep their ranks. Weight chosen on
   dev, then checked once on **test** (70 answerable): MRR 0.395 → 0.446 (+0.051, 95% CI [+0.011, +0.098]);
   case holdings at rank 1 went from 1/16 to 4/16, multi-hop 2/13 to 4/13; other categories unchanged.
+- [x] Week 2: tried reranking more candidates (dense top 50 and 100 hold 85% and 91% of gold passages vs 79%
+  in the top 30). It made ranking worse on dev (MRR 0.375 → 0.32 at 50, 0.28 at 100; with the holding
+  reorder 0.43 → 0.37 / 0.34), and fusing dense and reranker ranks with RRF did not recover it. The
+  reranker stays at 30 candidates.
 - [ ] Remaining misses: the gold page is often not in the reranker's top 30 at all, and in multi-judge
   benches each concurring opinion ends with its own conclusion, some of which state the same holding
   (worth checking in the gold-set review).
