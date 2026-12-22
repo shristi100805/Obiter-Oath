@@ -1,0 +1,8 @@
+{"id": "q001", "expected": "incorrect", "answer": "This is cheating under BNS section 318(4), punishable with imprisonment of up to three years and a fine.", "flaw": "wrong maximum sentence"}
+{"id": "q001", "expected": "partial", "answer": "This is cheating under BNS section 318(4).", "flaw": "provision right, sentence missing"}
+{"id": "q004", "expected": "incorrect", "answer": "Every person arrested must be produced before the nearest magistrate within forty-eight hours, including journey time.", "flaw": "wrong time limit"}
+{"id": "q009", "expected": "incorrect", "answer": "Under the Bharatiya Nyaya Sanhita, a child is any person below the age of sixteen years.", "flaw": "wrong age"}
+{"id": "q012", "expected": "incorrect", "answer": "Indra Sawhney held that reservations under Article 16(4) may exceed 50% whenever the State considers it necessary.", "flaw": "holding reversed"}
+{"id": "q013", "expected": "incorrect", "answer": "By a majority of 3:2, the Court upheld the practice of talaq-e-biddat.", "flaw": "outcome reversed"}
+{"id": "q016", "expected": "partial", "answer": "Cruelty by a husband or his relative is now found under Section 85 of the BNS.", "flaw": "half the question answered"}
+{"id": "q016", "expected": "incorrect", "answer": "Section 498A has no equivalent in the BNS; cruelty by a husband is no longer a separate offence.", "flaw": "wrong provision"}

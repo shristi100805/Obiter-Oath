@@ -94,7 +94,14 @@ are left out and listed in the manifest. Sources and hashes: [SOURCES.md](obiter
   questions and scores them. Gemini 3.5 Flash-Lite on dev (20 questions): all 12 answers it wrote passed the
   citation check, 10 of 12 cite a gold passage, all 3 unanswerable questions refused, 12 of 17 answerable
   ones answered. Four of the five it declined had no gold passage among the 8 it was given.
-- [ ] Week 3: judge whether answers are *correct* (human or calibrated model judge); compare Gemini 3.8 Flash.
+- [x] Week 3: model judge for correctness ([oath/judge.py](oath/oath/judge.py), `python -m obiter.eval.judge`):
+  correct / partial / incorrect against the gold reference answer, with agreement (accuracy, Cohen's
+  kappa) against human labels. `--probes` first grades 8 hand-made flawed answers
+  ([gold/judge_probes.jsonl](obiter/gold/judge_probes.jsonl)); the Flash-Lite judge gets 8/8 after the
+  prompt was told a wrong number is incorrect, not partial. It grades all 12 Flash-Lite dev answers
+  correct. The judge is the same model as the writer, so this is not yet trusted.
+- [ ] Week 3: human verdicts for the 12 dev answers ([gold/labels/](obiter/gold/labels/)), to calibrate the
+  judge; compare Gemini 3.8 Flash as writer.
 
 | Dev, 17 answerable | MRR | hit@1 | hit@10 | right source @1 |
 |---|---|---|---|---|
