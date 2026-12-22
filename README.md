@@ -89,7 +89,12 @@ are left out and listed in the manifest. Sources and hashes: [SOURCES.md](obiter
   The answer pipeline ([obiter/answer/pipeline.py](obiter/obiter/answer/pipeline.py)) shows only drafts
   that pass and abstains otherwise. Oath scores answers by abstention, citation validity and whether
   the cited passages are gold ([oath/answers.py](oath/oath/answers.py)).
-- [ ] Week 3: choose the answer-writing model and run answers over the dev set.
+- [x] Week 3: Gemini writes the answers ([obiter/answer/writers.py](obiter/obiter/answer/writers.py); key in `.env`,
+  see `.env.example`; `pip install -e "obiter[gemini]"`). `python -m obiter.eval.answers` answers the gold
+  questions and scores them. Gemini 3.5 Flash-Lite on dev (20 questions): all 12 answers it wrote passed the
+  citation check, 10 of 12 cite a gold passage, all 3 unanswerable questions refused, 12 of 17 answerable
+  ones answered. Four of the five it declined had no gold passage among the 8 it was given.
+- [ ] Week 3: judge whether answers are *correct* (human or calibrated model judge); compare Gemini 3.8 Flash.
 
 | Dev, 17 answerable | MRR | hit@1 | hit@10 | right source @1 |
 |---|---|---|---|---|

@@ -28,7 +28,10 @@ ABSTAIN = "I can't answer this from the sources I have."
 # A chunk ID: act code, dash, then letters, digits, dashes and parentheses (BNS-s2(28)).
 _ID = r"[A-Z]{2,4}-[A-Za-z0-9()\-]+"
 CITATION = re.compile(rf"\[\s*({_ID}(?:\s*[;,]\s*{_ID})*)\s*\]")
-QUOTE = re.compile(r"[\"“]([^\"”]{8,}?)[\"”]")  # shorter quoted bits are usually terms, not quotes
+# Quote marks are paired in order, so in '"child" is defined as "any person ..."' the text
+# between the second and third marks is not taken for a quotation.
+QUOTE = re.compile(r"[\"“]([^\"“”]*)[\"”]")
+MIN_QUOTE = 8  # shorter quoted bits are usually terms ("child"), not quotations
 # Sentence ends: . ! ? followed by space and a capital, quote or bracket; or a line break.
 # Abbreviations like "s." or "No." before a digit are not ends, since a digit follows.
 _LEADING_CITATIONS = re.compile(rf"(?:\s*{CITATION.pattern}[\s.;,]*)+")
@@ -128,6 +131,23 @@ def citations_in(sentence: str) -> list[str]:
     return ids
 
 
+def resolve(cid: str, passages: Mapping[str, str], corpus_ids: Collection[str] | None) -> str:
+    """Map a citation of a sub-section to the passage that holds it.
+
+    A short section is one passage ("BNS-s106", with its sub-sections (1) and (2) inside), and
+    writers naturally cite "BNS-s106(2)". If that ID is not itself a passage but its parent
+    was given to the writer, the citation is to the parent.
+    """
+    if cid in passages or (corpus_ids is not None and cid in corpus_ids):
+        return cid
+    parent = cid
+    while (m := re.fullmatch(r"(.+)\([^()]*\)", parent)):
+        parent = m.group(1)
+        if parent in passages:
+            return parent
+    return cid
+
+
 def check_answer(
     answer: str,
     passages: Mapping[str, str],
@@ -152,6 +172,7 @@ def check_answer(
             if normalise(sentence) != normalise(ABSTAIN):
                 result.issues.append(CitationIssue(n, None, "uncited", sentence[:80]))
             continue
+        ids = [resolve(c, passages, corpus_ids) for c in ids]
         for cid in ids:
             if cid not in result.cited:
                 result.cited.append(cid)
@@ -163,7 +184,7 @@ def check_answer(
         sources = [norm_passages[c] for c in ids if c in norm_passages]
         for quote in QUOTE.findall(CITATION.sub("", sentence)):
             q = letters(quote)
-            if q and not any(q in s for s in sources):
+            if len(quote.strip()) >= MIN_QUOTE and not any(q in s for s in sources):
                 result.issues.append(
                     CitationIssue(n, ids[0] if len(ids) == 1 else None, "quote_not_found", quote[:80])
                 )

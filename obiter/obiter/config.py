@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -14,6 +15,24 @@ CHUNKS_PATH = PROCESSED_DIR / "chunks.jsonl"
 MANIFEST_PATH = PROCESSED_DIR / "manifest.json"
 
 DATA_VERSION = "v1-acts-judgments"
+
+# API keys live in a .env file at the repository root (git-ignored; see .env.example).
+ENV_PATH = PROJECT_ROOT.parent / ".env"
+
+
+def load_env(path: Path = ENV_PATH) -> None:
+    """Read KEY=value lines from .env into os.environ. A variable already set in the
+    environment wins, so a key set in Windows or the shell overrides the file."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key, value = key.strip().removeprefix("export ").strip(), value.strip().strip("\"'")
+        if key and value and key not in os.environ:
+            os.environ[key] = value
 
 # Sections longer than this are split at sub-section boundaries, then at paragraphs.
 MAX_CHUNK_CHARS = 2500

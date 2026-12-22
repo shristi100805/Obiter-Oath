@@ -82,3 +82,34 @@ def test_pipeline_shows_only_checked_answers():
 def test_prompt_lists_passages_with_ids():
     p = build_prompt("Q?", [_chunk("BNS-s318(4)", "text")])
     assert "[BNS-s318(4)]" in p and p.rstrip().endswith("Answer:")
+
+
+def test_load_env_reads_file_but_environment_wins(tmp_path, monkeypatch):
+    from obiter.config import load_env
+
+    env = tmp_path / ".env"
+    env.write_text('# comment\nOBITER_T1="from-file"\nOBITER_T2=from-file\nOBITER_T3=\n', encoding="utf-8")
+    monkeypatch.delenv("OBITER_T1", raising=False)
+    monkeypatch.setenv("OBITER_T2", "from-env")
+    monkeypatch.delenv("OBITER_T3", raising=False)
+    load_env(env)
+    import os
+
+    assert os.environ["OBITER_T1"] == "from-file"
+    assert os.environ["OBITER_T2"] == "from-env"
+    assert "OBITER_T3" not in os.environ
+    monkeypatch.delenv("OBITER_T1")
+
+
+def test_quote_marks_pair_in_order():
+    r = check_answer('A "child" is defined as "any person below the age of eighteen years" [BNS-s2(3)].',
+                     {"BNS-s2(3)": "(3) \ufffdchild\ufffd means any person below the age of eighteen years;"})
+    assert r.ok, r.summary()
+
+
+def test_subsection_citation_resolves_to_its_passage():
+    r = check_answer("Up to ten years [BNS-s106(2)].", {"BNS-s106": "106. (1) ... (2) ... ten years"},
+                     {"BNS-s106", "BNS-s2(3)"})
+    assert r.ok and r.cited == ["BNS-s106"]
+    r = check_answer("See [BNS-s2(3)].", {"BNS-s2": "x"}, {"BNS-s2", "BNS-s2(3)"})
+    assert [i.problem for i in r.issues] == ["not_in_context"]  # a real passage it was not shown
