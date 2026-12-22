@@ -82,6 +82,14 @@ are left out and listed in the manifest. Sources and hashes: [SOURCES.md](obiter
 - [ ] Remaining misses: the gold page is often not in the reranker's top 30 at all, and in multi-judge
   benches each concurring opinion ends with its own conclusion, some of which state the same holding
   (worth checking in the gold-set review).
+- [x] Week 3: citation checker ([obiter/answer/cite.py](obiter/obiter/answer/cite.py)). Answers cite chunk IDs
+  in brackets (`... seven years [BNS-s318(4)].`). A citation fails if the ID is invented, or real but not
+  among the passages the writer was given; a quotation fails if its words are not in a cited passage
+  (matched on letters only, since OCR'd judgments lose spaces); a sentence with no citation is flagged.
+  The answer pipeline ([obiter/answer/pipeline.py](obiter/obiter/answer/pipeline.py)) shows only drafts
+  that pass and abstains otherwise. Oath scores answers by abstention, citation validity and whether
+  the cited passages are gold ([oath/answers.py](oath/oath/answers.py)).
+- [ ] Week 3: choose the answer-writing model and run answers over the dev set.
 
 | Dev, 17 answerable | MRR | hit@1 | hit@10 | right source @1 |
 |---|---|---|---|---|
