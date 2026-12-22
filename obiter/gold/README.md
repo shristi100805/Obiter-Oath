@@ -82,3 +82,18 @@ rank 1. If most do, paraphrase more.
 Ask a second person, ideally a law student, to review 20 questions (both the answer and
 the cited chunks). Record their agreement in the main README. Then freeze the corpus and
 this file: from that point, changing a chunk ID means updating the gold set.
+
+The review page in [review/](review/) shows each question with its reference answer, the
+passages it cites and the top passages the current retriever finds, and saves the
+reviewer's decisions: cited passages that are not needed, retrieved passages that are
+also correct (for example, a concurring judge stating the same holding), questions that
+need rewriting, and notes.
+
+```
+python -m obiter.eval.review export gold/review/review.json   # data for the page (needs the models)
+python -m obiter.eval.review apply decisions.json --dry-run   # preview, then run without --dry-run
+```
+
+`apply` takes the page's decisions (its Copy button, or read from its saved store) and
+updates `relevant_chunk_ids` and `notes` here. Questions marked "Needs rewrite" are only
+flagged in `notes`: rewrite them by hand, then run `python -m obiter.eval.gold check`.

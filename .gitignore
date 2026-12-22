@@ -13,3 +13,6 @@ build/
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
+
+# review page data: regenerate with python -m obiter.eval.review export obiter/gold/review/review.json
+obiter/gold/review/review.json

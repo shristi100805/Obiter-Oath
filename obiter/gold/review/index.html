@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gold-set review</title>
+<meta name="claude:search" content="A review tool for a legal research gold set: each question with its reference answer, the passages it cites and the passages a retriever found. The reviewer marks cited passages that are not needed, retrieved passages that are also correct, and questions that need rewriting, with notes. Two-pane list and detail layout, like an annotation or labelling queue.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#a3a3a3);--line:light-dark(#d9d9d9,#2c2c2c);--soft:light-dark(#f3f3f3,#1a1a1a);--red:#e4002b;--ok:light-dark(#0a7a3d,#4cc27f);--gold:light-dark(#fff4d6,#2a2210)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+header{border-top:8px solid var(--ink);padding:18px 16px 14px;max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;font-weight:800;font-stretch:112%;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:6px 0 0;font-size:15px}
+.top{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:end;justify-content:space-between}
+.prog{display:flex;align-items:baseline;gap:10px}
+.big{font-size:52px;font-weight:800;font-stretch:112%;line-height:1}
+.bar{height:6px;background:var(--soft);margin-top:14px}.bar i{display:block;height:100%;background:var(--red);width:0;transition:width .3s}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.tools input,.tools select{height:44px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
+#search{flex:1 1 200px}
+.chip{height:44px;padding:0 14px;border:1px solid var(--line);background:var(--bg)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.banner{max-width:1240px;margin:0 auto;padding:10px 16px;background:var(--soft);border-left:4px solid var(--red);display:none}
+main{max-width:1240px;margin:0 auto;padding:0 16px 40px;display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+@media(min-width:900px){main{grid-template-columns:300px minmax(0,1fr)}#list{position:sticky;top:0;max-height:100vh}}
+#list{border-top:2px solid var(--ink);overflow-y:auto;max-height:40vh;list-style:none;margin:0;padding:0}
+#list li{display:grid;grid-template-columns:44px minmax(0,1fr) 14px;gap:8px;align-items:center;padding:9px 6px;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px}
+#list li[aria-current=true]{background:var(--soft);box-shadow:inset 4px 0 var(--red)}
+#list b{font-variant-numeric:tabular-nums}
+#list span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mute)}
+.dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--line)}
+.dot.ok,.dot.edit{background:var(--ok);border-color:var(--ok)}.dot.rewrite{background:var(--red);border-color:var(--red)}
+#detail{border-top:2px solid var(--ink);padding-top:16px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;font-size:14px;color:var(--mute)}
+.meta b{color:var(--ink)}
+.q{font-size:clamp(22px,2.6vw,28px);line-height:1.25;font-weight:700;margin:10px 0 14px}
+.ans{background:var(--soft);padding:12px 14px;margin:0}
+.ans small{display:block;color:var(--mute);font-size:13px;margin-bottom:2px}
+h2{font-size:20px;margin:28px 0 4px;font-weight:800;font-stretch:112%}
+.hint{color:var(--mute);font-size:14px;margin:0 0 10px}
+.verdict{display:flex;flex-wrap:wrap;gap:8px}
+.verdict button{min-height:44px;padding:8px 16px;border:2px solid var(--ink);background:var(--bg);font-weight:700}
+.verdict button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.verdict button.bad[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.p{border:1px solid var(--line);margin:0 0 10px;padding:12px 14px}
+.p.gold{background:var(--gold);border-color:light-dark(#e8cf87,#5a4a1d)}
+.p.off{opacity:.55}
+.ph{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;justify-content:space-between}
+.ph h3{margin:0;font-size:16px}
+.ph code{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.tag{font-size:13px;color:var(--mute)}
+.tag.gold{color:light-dark(#7a5a00,#e8c65c);font-weight:700}
+.where{font-size:13px;color:var(--mute);margin:2px 0 6px}
+.txt{white-space:pre-wrap;font-size:15px;max-height:9.5em;overflow:hidden;position:relative}
+.txt.open{max-height:none}
+.pa{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.pa button{min-height:44px;padding:6px 14px;border:1px solid var(--line);background:var(--bg)}
+.pa button[aria-pressed=true]{border:2px solid var(--ok);color:var(--ok);font-weight:700}
+.pa button.rm[aria-pressed=true]{border-color:var(--red);color:var(--red)}
+textarea{width:100%;min-height:96px;border:1px solid var(--line);background:var(--bg);padding:10px;font-size:16px}
+.nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-top:18px}
+.nav button{min-height:44px;padding:8px 18px;border:2px solid var(--ink);background:var(--bg);font-weight:700}
+#status{font-size:14px;color:var(--mute)}
+footer{max-width:1240px;margin:0 auto;padding:16px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:center;color:var(--mute);font-size:14px}
+footer button{min-height:44px;padding:6px 14px;border:1px solid var(--line);background:var(--bg)}
+#loading{padding:40px 16px;max-width:1240px;margin:0 auto}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div>
+      <h1>Gold-set review</h1>
+      <p class="sub">Check each question's answer and cited passages against what retrieval found. Decisions save as you go.</p>
+    </div>
+    <div class="prog"><span class="big" id="done">0</span><span>of <b id="total">100</b> reviewed · <span id="rewrites">0</span> to rewrite</span></div>
+  </div>
+  <div class="bar"><i id="barfill"></i></div>
+  <div class="tools">
+    <button class="chip" data-f="todo" aria-pressed="true">To review</button>
+    <button class="chip" data-f="done" aria-pressed="false">Reviewed</button>
+    <button class="chip" data-f="rewrite" aria-pressed="false">Rewrite</button>
+    <button class="chip" data-f="all" aria-pressed="false">All</button>
+    <select id="cat" aria-label="Category"><option value="">All categories</option></select>
+    <select id="split" aria-label="Split"><option value="">Dev and test</option><option value="dev">Dev</option><option value="test">Test</option></select>
+    <input id="search" type="search" placeholder="Search questions" aria-label="Search questions">
+    <input id="reviewer" placeholder="Your name" aria-label="Your name" autocomplete="name">
+  </div>
+</header>
+<div class="banner" id="banner"></div>
+<div id="loading">Loading questions…</div>
+<main id="app" hidden>
+  <ul id="list" aria-label="Questions"></ul>
+  <section id="detail" aria-live="polite"></section>
+</main>
+<footer>
+  <span id="sys"></span>
+  <button id="copy">Copy all decisions as JSON</button>
+  <span id="copied"></span>
+</footer>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CAT = {statute_lookup:"Statute lookup",definition:"Definition",case_holding:"Case holding",multi_hop:"Multi-hop",old_to_new:"IPC → BNS",unanswerable:"Unanswerable"};
+let data = null, items = [], byId = {}, reviews = {}, current = null, filter = "todo", db = null, live = false;
+const pending = {}, writing = {}, timers = {};
+const LS = "gold-review-";
+const lsGet = k => { try { return localStorage.getItem(LS + k); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(LS + k, v); } catch {} };
+
+const rev = id => reviews[id] || {verdict: "", add: [], remove: [], note: ""};
+const status = id => { const r = reviews[id]; return r && r.verdict ? (r.verdict === "rewrite" ? "rewrite" : "done") : "todo"; };
+
+function visible() {
+  const q = $("search").value.trim().toLowerCase(), c = $("cat").value, s = $("split").value;
+  return items.filter(i => i.id === current || (filter === "all" ||(filter === "done" ? status(i.id) !== "todo" : status(i.id) === filter))
+    && (!c || i.category === c) && (!s || i.split === s)
+    && (!q || i.question.toLowerCase().includes(q) || i.id.includes(q)));
+}
+
+function drawList() {
+  const v = visible();
+  $("list").innerHTML = v.map(i => {
+    const r = reviews[i.id];
+    return `<li data-id="${esc(i.id)}" aria-current="${i.id === current}"><b>${esc(i.id)}</b><span>${esc(i.question)}</span><i class="dot ${esc(r?.verdict || "")}" title="${esc(r?.verdict || "not reviewed")}"></i></li>`;
+  }).join("") || `<li style="cursor:default"><span>Nothing here. Try another filter.</span></li>`;
+  const done = items.filter(i => status(i.id) !== "todo").length;
+  $("done").textContent = done; $("total").textContent = items.length;
+  $("rewrites").textContent = items.filter(i => status(i.id) === "rewrite").length;
+  $("barfill").style.width = (100 * done / Math.max(items.length, 1)) + "%";
+}
+
+function passage(i, f, r) {
+  const ch = data.chunks[f.id] || {title: f.id, where: "", text: ""};
+  const isGold = i.gold.includes(f.id), unans = i.category === "unanswerable";
+  const removed = r.remove.includes(f.id), added = r.add.includes(f.id);
+  const rank = f.rank ? `Rank ${f.rank}` : "Not in top 30";
+  const btn = isGold
+    ? `<button class="rm" data-act="remove" data-c="${esc(f.id)}" aria-pressed="${removed}">${removed ? "Marked not needed" : "Not needed"}</button>`
+    : unans ? "" : `<button data-act="add" data-c="${esc(f.id)}" aria-pressed="${added}">${added ? "Also correct ✓" : "Also correct"}</button>`;
+  return `<article class="p${isGold ? " gold" : ""}${removed ? " off" : ""}">
+    <div class="ph"><h3>${esc(ch.title)}</h3><span class="tag${isGold ? " gold" : ""}">${isGold ? "Cited · " : ""}${rank}</span></div>
+    <div class="where"><code>${esc(f.id)}</code>${ch.where ? " · " + esc(ch.where) : ""}</div>
+    <div class="txt">${esc(ch.text)}</div>
+    <div class="pa"><button data-act="more">Show all</button>${btn}</div>
+  </article>`;
+}
+
+function drawDetail() {
+  const i = byId[current];
+  if (!i) { $("detail").innerHTML = "<p>Pick a question.</p>"; return; }
+  const r = rev(i.id), unans = i.category === "unanswerable";
+  const gold = i.found.filter(f => i.gold.includes(f.id)), other = i.found.filter(f => !i.gold.includes(f.id));
+  const idx = items.indexOf(i);
+  $("detail").innerHTML = `
+    <div class="meta"><b>${esc(i.id)}</b><span>${esc(CAT[i.category] || i.category)}</span><span>${esc(i.split)} split</span></div>
+    <p class="q">${esc(i.question)}</p>
+    <p class="ans"><small>Reference answer</small>${esc(i.answer)}</p>
+    <h2>Verdict</h2>
+    <p class="hint">${unans ? "This question should have no answer in the corpus. If a passage below does answer it, choose Needs rewrite and say which." : "Is the question clear and the answer right, given the passages it cites?"}</p>
+    <div class="verdict">
+      <button data-v="ok" aria-pressed="${r.verdict === "ok" || r.verdict === "edit"}">${unans ? "Correctly unanswerable" : "Correct"}</button>
+      <button class="bad" data-v="rewrite" aria-pressed="${r.verdict === "rewrite"}">Needs rewrite</button>
+    </div>
+    ${unans ? "" : `<h2>Cited passages</h2><p class="hint">A correct answer must rest on these. Mark any it does not need.</p>${gold.map(f => passage(i, f, r)).join("")}`}
+    <h2>${unans ? "What retrieval found" : "Also found by retrieval"}</h2>
+    <p class="hint">${unans ? "Top passages from the current retriever." : "Mark any that would also support a correct answer, such as another judge stating the same holding."}</p>
+    ${other.map(f => passage(i, f, r)).join("") || "<p class='hint'>Retrieval found only the cited passages.</p>"}
+    <h2>Note</h2>
+    <textarea id="note" placeholder="What is wrong, or what you changed">${esc(r.note)}</textarea>
+    <div class="nav">
+      <button id="prev" ${idx <= 0 ? "disabled" : ""}>← Previous</button>
+      <span id="status"></span>
+      <button id="next" ${idx >= items.length - 1 ? "disabled" : ""}>Next →</button>
+    </div>`;
+  setStatus();
+}
+
+function setStatus(msg) {
+  const el = $("status"); if (!el) return;
+  el.textContent = msg ?? (!db ? "Saved in this browser only" : writing[current] || pending[current] ? "Saving…" : reviews[current]?.verdict ? "Saved" : "");
+}
+
+function go(id) {
+  if (!byId[id]) return;
+  current = id;
+  if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+  drawList(); drawDetail();
+  document.querySelector("#list li[aria-current=true]")?.scrollIntoView({block: "nearest"});
+}
+
+function change(id, patch) {
+  const r = {...rev(id), ...patch, reviewer: $("reviewer").value.trim(), at: new Date().toISOString()};
+  if (r.verdict === "ok" || r.verdict === "edit") r.verdict = r.add.length || r.remove.length ? "edit" : "ok";
+  reviews[id] = r;
+  lsSet("r-" + id, JSON.stringify(r));
+  save(id);
+}
+
+async function save(id) {
+  if (!db) { setStatus(); return; }
+  if (writing[id]) { pending[id] = true; setStatus(); return; }
+  writing[id] = true; setStatus();
+  try { await db.doc("reviews/" + id).set({...reviews[id]}); }
+  catch (e) {
+    $("banner").style.display = "block";
+    $("banner").textContent = e?.code === "quota_exceeded" ? "The review store is full; use Copy all decisions below." : "Could not save to the shared store. Your decisions are kept in this browser; use Copy all decisions below to keep them safe.";
+  }
+  writing[id] = false;
+  if (pending[id]) { pending[id] = false; save(id); } else setStatus();
+}
+
+document.addEventListener("click", e => {
+  const li = e.target.closest("#list li[data-id]");
+  if (li) return go(li.dataset.id);
+  const chip = e.target.closest(".chip");
+  if (chip) {
+    filter = chip.dataset.f;
+    document.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", c === chip));
+    return drawList();
+  }
+  const v = e.target.closest("[data-v]");
+  if (v && current) {
+    const r = rev(current);
+    change(current, {verdict: r.verdict && (r.verdict === v.dataset.v || (v.dataset.v === "ok" && r.verdict === "edit")) ? "" : v.dataset.v});
+    drawList(); drawDetail(); return;
+  }
+  const a = e.target.closest("[data-act]");
+  if (a) {
+    if (a.dataset.act === "more") { const t = a.closest("article").querySelector(".txt"); t.classList.toggle("open"); a.textContent = t.classList.contains("open") ? "Show less" : "Show all"; return; }
+    const r = rev(current), key = a.dataset.act, c = a.dataset.c;
+    const list = r[key].includes(c) ? r[key].filter(x => x !== c) : [...r[key], c];
+    change(current, {[key]: list, verdict: r.verdict || "ok"});
+    const y = a.getBoundingClientRect().top;
+    drawList(); drawDetail();
+    const again = document.querySelector(`[data-act="${key}"][data-c="${CSS.escape(c)}"]`);
+    if (again) { window.scrollBy(0, again.getBoundingClientRect().top - y); again.focus({preventScroll: true}); }
+    return;
+  }
+  if (e.target.id === "prev" || e.target.id === "next") {
+    const idx = items.indexOf(byId[current]) + (e.target.id === "next" ? 1 : -1);
+    if (items[idx]) { go(items[idx].id); $("detail").scrollIntoView({block: "start"}); }
+  }
+});
+
+document.addEventListener("input", e => {
+  if (e.target.id === "note" && current) {
+    const id = current, note = e.target.value;
+    clearTimeout(timers[id]);
+    pending[id] = true; setStatus();
+    timers[id] = setTimeout(() => { pending[id] = false; change(id, {note}); }, 700);
+  }
+  if (e.target.id === "reviewer") lsSet("name", e.target.value);
+  if (["search", "cat", "split"].includes(e.target.id)) drawList();
+});
+
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input,textarea,select") || e.metaKey || e.ctrlKey || e.altKey) return;
+  const idx = items.indexOf(byId[current]);
+  if ((e.key === "j" || e.key === "ArrowDown") && items[idx + 1]) { e.preventDefault(); go(items[idx + 1].id); }
+  if ((e.key === "k" || e.key === "ArrowUp") && items[idx - 1]) { e.preventDefault(); go(items[idx - 1].id); }
+});
+
+addEventListener("hashchange", () => { const id = location.hash.slice(1); if (id !== current) go(id); });
+
+$("copy").addEventListener("click", async () => {
+  const out = items.filter(i => reviews[i.id]?.verdict).map(i => {
+    const r = reviews[i.id];
+    return {id: i.id, verdict: r.verdict, add: r.add, remove: r.remove, note: r.note || "", reviewer: r.reviewer || ""};
+  });
+  try { await navigator.clipboard.writeText(JSON.stringify(out, null, 1)); $("copied").textContent = `Copied ${out.length} decisions.`; }
+  catch { $("copied").textContent = "Copy was blocked by the browser."; }
+});
+
+addEventListener("claude:export", e => e.detail.setRows("#list", items.map(i => {
+  const r = reviews[i.id] || {};
+  return {Question: i.id, Category: CAT[i.category], Text: i.question, Verdict: r.verdict || "not reviewed",
+          "Also correct": (r.add || []).join(", "), "Not needed": (r.remove || []).join(", "), Note: r.note || ""};
+})));
+
+async function load() {
+  const res = await fetch("review.json");
+  if (!res.ok) throw new Error("review.json " + res.status);
+  const reader = res.body.getReader(); let got = 0; const parts = [];
+  for (;;) { const {done, value} = await reader.read(); if (done) break; parts.push(value); got += value.length; $("loading").textContent = `Loading questions… ${(got / 1e6).toFixed(1)} MB`; }
+  return JSON.parse(await new Blob(parts).text());
+}
+
+async function start() {
+  $("reviewer").value = lsGet("name") || "";
+  try { data = await load(); }
+  catch { $("loading").textContent = "The question data could not be loaded. Reload the page to try again."; return; }
+  items = data.items; byId = Object.fromEntries(items.map(i => [i.id, i]));
+  for (const i of items) { const s = lsGet("r-" + i.id); if (s) try { reviews[i.id] = JSON.parse(s); } catch {} }
+  const cats = [...new Set(items.map(i => i.category))];
+  $("cat").innerHTML += cats.map(c => `<option value="${esc(c)}">${esc(CAT[c] || c)}</option>`).join("");
+  $("sys").textContent = `Retrieved by ${data.system}, ${data.generated}.`;
+  $("loading").hidden = true; $("app").hidden = false;
+  const first = location.hash.slice(1);
+  go(byId[first] ? first : (items.find(i => status(i.id) === "todo") || items[0]).id);
+
+  db = await window.claude?.use?.("db") ?? null;
+  if (!db) {
+    $("banner").style.display = "block";
+    $("banner").textContent = "Decisions are saved in this browser only. When you finish, use Copy all decisions below and send them on.";
+    setStatus(); return;
+  }
+  const t = setTimeout(() => { if (!live) { $("banner").style.display = "block"; $("banner").textContent = "Can't reach the saved decisions yet. Anything you mark is kept in this browser and saved once the store answers."; } }, 10000);
+  db.collection("reviews").onSnapshot(snap => {
+    for (const d of snap.docs) {
+      if (writing[d.id] || pending[d.id]) continue;
+      const v = d.data(); if (!v) continue;
+      const mine = reviews[d.id];
+      if (!mine || !mine.at || (v.at || "") >= mine.at) reviews[d.id] = {verdict: v.verdict || "", add: [...(v.add || [])], remove: [...(v.remove || [])], note: v.note || "", reviewer: v.reviewer || "", at: v.at || ""};
+    }
+    if (!snap.metadata.fromCache) {
+      if (!live) {
+        live = true; clearTimeout(t); $("banner").style.display = "none";
+        // Push decisions made in this browser that the store does not have yet.
+        const stored = new Set(snap.docs.map(d => d.id));
+        for (const id of Object.keys(reviews)) if (!stored.has(id) && reviews[id].verdict) save(id);
+      }
+    }
+    drawList();
+    if (!document.activeElement?.closest?.("#detail")) drawDetail(); else setStatus();
+  }, () => { clearTimeout(t); $("banner").style.display = "block"; $("banner").textContent = "Lost the connection to the saved decisions. Keep going: they are kept in this browser; use Copy all decisions below to keep them safe."; });
+}
+start();
+}
+</script>
+</body>
+</html>
