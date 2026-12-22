@@ -3,6 +3,7 @@
     python -m obiter.eval.answers                          # dev split, Gemini default model
     python -m obiter.eval.answers --model gemini-3.8-flash
     python -m obiter.eval.answers --split test             # use sparingly
+    python -m obiter.eval.answers --patient 120            # keep retrying a busy model up to 2 hours
 
 Retrieval is dense + rerank + holding (the best system on dev), cached by question text.
 Model replies are cached by model and prompt, so re-running only scores again. Each run
@@ -51,7 +52,7 @@ def cached(writer, model: str):
 
 
 def main(argv: list[str] | None = None) -> int:
-    from obiter.answer.writers import GEMINI_MODEL, gemini_writer
+    from obiter.answer.writers import GEMINI_MODEL, GaveUp, gemini_writer
 
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--split", choices=["dev", "test", "all"], default="dev")
@@ -59,13 +60,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--k", type=int, default=8, help="passages given to the writer")
     p.add_argument("--pause", type=float, default=4.0,
                    help="seconds before each model call (free-tier rate limits)")
+    p.add_argument("--patient", type=float, metavar="MINUTES",
+                   help="when the model is busy, keep retrying (waits up to 5 minutes each) for up "
+                        "to this many minutes in all; finished answers are cached, so a re-run resumes")
     args = p.parse_args(argv)
 
     items = [i for i in load_gold(GOLD_PATH) if args.split == "all" or i.split == args.split]
     chunks = load_chunks()
     by_id = {c.id: c for c in chunks}
     ranked = _retrieve([i.question for i in items], chunks)
-    writer = cached(gemini_writer(args.model, pause=args.pause), args.model)
+    writer = cached(gemini_writer(args.model, pause=args.pause,
+                                  patience_s=args.patient * 60 if args.patient else None), args.model)
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out_path = OUT_DIR / f"{args.model}-{args.split}.jsonl"
@@ -73,7 +78,13 @@ def main(argv: list[str] | None = None) -> int:
     with open(out_path, "w", encoding="utf-8") as out:
         for n, item in enumerate(items, start=1):
             retriever = lambda q, k, item=item: [c for c, _ in ranked[item.question][:k]]  # noqa: E731
-            a = answer(item.question, retriever, by_id, writer, k=args.k)
+            try:
+                a = answer(item.question, retriever, by_id, writer, k=args.k)
+            except GaveUp as e:
+                print(f"\nStopped at {item.id} ({n}/{len(items)}): {e}\n"
+                      f"{n - 1} answers are cached; run the same command again to resume.",
+                      file=sys.stderr)
+                return 2
             model_abstained = a.check.abstained
             problems.update(i.problem for i in a.check.issues)
             shown.append(AnswerRecord(item.id, a.check.valid_citations if a.shown_draft else [],
